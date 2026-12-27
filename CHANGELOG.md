@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v1.9.2] - 2026-12-27
+
+## cicd v1.9.2
+
+> **Bump type:** Patch - bug fix
+> **Previous version:** cicd-v1.9.1
+
+### Fixes
+- fix: corrected mistakes implementation ([`92698ff`](../../commit/92698ff)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v1.9.1] - 2026-12-27
 
 ## cicd v1.9.1
