@@ -218,7 +218,7 @@ jobs:
           set -euo pipefail
 
           MODULE="${{ steps.resolve.outputs.module }}"
-          mkdir -p --"$MODULE"
+          mkdir -p -- "$MODULE"
           ERRORS=()
           WARNINGS=()
 
