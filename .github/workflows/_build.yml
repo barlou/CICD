@@ -62,7 +62,7 @@ on:
       need_airflow:
         value: ${{ jobs.build.outputs.need_airflow }}
       need_airflow_job:
-        value: ${{ jobs.build.outputs.need_airflow_jobs }}
+        value: ${{ jobs.build.outputs.need_airflow_job }}
       need_method:
         value: ${{ jobs.build.outputs.need_method }}
       jars_version:
@@ -230,6 +230,8 @@ jobs:
       # 4. Preflight - validated structure and template 
       - name: Preflight - validated structure and template 
         id: preflight 
+        env:
+          PACKAGE_INCLUDE: ${{ steps.cfg.outputs.package_include || '[]' }}
         run: | 
           set -euo pipefail
 
@@ -361,9 +363,6 @@ jobs:
           PYEOF
           fi
 
-          PACKAGE_INCLUDE="${{ steps.cfg.outputs.package_include }}"
-          PACKAGE_INCLUDE="${PACKAGE_INCLUDE:-[]}"
-
           python3 - "$PACKAGE_INCLUDE" <<'PYEOF'
           import json, sys
           from pathlib import Path
@@ -478,10 +477,10 @@ jobs:
             if [[ "$FORCE_TOOLS" == "true" ]]; then 
               echo "  [TOOLS] force=true - will reinstall"
             elif [[ "$UTILS_SERVER" == "$TOOLS_VERSION" ]]; then  
-              echo "  [TOOLS] server version $UTILS_VERSION matches $TOOLS_VERSION - skip"
+              echo "  [TOOLS] server version $UTILS_SERVER matches $TOOLS_VERSION - skip"
               SKIP_TOOLS="true"
             else
-              echo "  [TOOLS] server=$SERVER_UTILS required=$TOOLS_VERSION - will install"
+              echo "  [TOOLS] server=$UTILS_SERVER required=$TOOLS_VERSION - will install"
             fi
           fi 
 
@@ -545,12 +544,13 @@ jobs:
         env:
           GH_TOKEN: "${{ secrets.GH_TOKEN }}"
           NEED_AIRFLOW_JOB: "${{ steps.cfg.outputs.need_airflow_job }}"
+          PACKAGE_INCLUDE: ${{ steps.cfg.outputs.package_include || '[]' }}
+          MODULE_DIR: deployment/${{ steps.resolve.outputs.module }}
         run: | 
           set -euo pipefail
 
           MODULE="${{ steps.resolve.outputs.module }}"
           TMPL="${{ steps.cfg.outputs.template_path }}"
-          PACKAGE_INCLUDE="${{ steps.cfg.outputs.package_include }}"
           NEED_JARS="${{ steps.cfg.outputs.need_jars }}"
           SKIP_JARS="${{ steps.server_check.outputs.skip_jars }}"
           NEED_AIRFLOW="${{ steps.cfg.outputs.need_airflow }}"
@@ -602,7 +602,7 @@ jobs:
               tar -czf "$DEPLOY_DIR/jars.tar.gz" jars/
               # Write version file into archive so server can track it 
               echo "${{ steps.cfg.outputs.jars_version }}" > /tmp/jars_VERSION
-              tar -rf "$DEPLOY_DIR/jars.tar.gz" -C /tmp jars_VERSION 2>/dev/null || true 
+              tar -czf "$DEPLOY_DIR/jars.tar.gz" -C /tmp jars_VERSION 2>/dev/null || true 
               echo "  [OK] jars.tar.gz created (version ${{ steps.cfg.outputs.jars_version }})"
             else
               echo "::error::jars/ directory empty after download step"
@@ -693,7 +693,7 @@ jobs:
             destination = module_dir / source
             destination.parent.mkdir(parents=True, exists_ok=True)
 
-            if source.id_dir():
+            if source.is_dir():
               shutil.copytree(source, destination, dirs_exist_ok=True)
             else:
               shutil.copy2(source, destination)
