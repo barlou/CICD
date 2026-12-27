@@ -691,7 +691,7 @@ jobs:
               raise SystemExit(f"Refusing to package sensitive path: {item}")
             
             destination = module_dir / source
-            destination.parent.mkdir(parents=True, exists_ok=True)
+            destination.parent.mkdir(parents=True, exist_ok=True)
 
             if source.is_dir():
               shutil.copytree(source, destination, dirs_exist_ok=True)
