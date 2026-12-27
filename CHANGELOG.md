@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v1.9.0] - 2026-12-27
+
+## cicd v1.9.0
+
+> **Bump type:** Minor - new feature
+> **Previous version:** cicd-v1.8.1
+
+### Features
+- feat: Add new method to include custom package if needed ([`d4394ca`](../../commit/d4394ca)) - Louis Barillon
+
+### Other
+- correct mkdir method ([`413c26e`](../../commit/413c26e)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v1.8.1] - 2026-12-27
 
 ## cicd v1.8.1
