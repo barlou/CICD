@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v1.8.1] - 2026-12-27
+
+## cicd v1.8.1
+
+> **Bump type:** Patch - bug fix
+> **Previous version:** cicd-v1.8.0
+
+### Fixes
+- fix: how pyproject.toml is handle during build process ([`88a226c`](../../commit/88a226c)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v1.8.0] - 2026-10-25
 
 ## cicd v1.8.0
