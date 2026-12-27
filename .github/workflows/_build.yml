@@ -92,6 +92,7 @@ jobs:
       module_name:       ${{ steps.resolve.outputs.module }}
       skip_tools:        ${{ steps.server_check.outputs.skip_tools }}
       skip_airflow:      ${{ steps.server_check.outputs.skip_airflow }}
+      skip_jars:         ${{ steps.server_check.outputs.skip_jars }}
       need_jars:         ${{ steps.cfg.outputs.need_jars }}
       need_tools:        ${{ steps.cfg.outputs.need_tools }}
       need_airflow:      ${{ steps.cfg.outputs.need_airflow }}
@@ -113,6 +114,11 @@ jobs:
         uses: actions/checkout@v4
         with: 
           fetch-depth: 1
+      
+      - name: Install workflow dependencies
+        run: | 
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check pyyaml
 
       # 2. Resolve module name
       - name: Resolve module name 
@@ -154,7 +160,9 @@ jobs:
           components      = cfg.get("components", {})
           update          = cfg.get("update", {})
           tmpl            = cfg.get("config_template", {})
-          secrets_map     = cfg.get("secrets_map", {})
+          paths           = cfg.get("paths") or {}
+          secrets_map     = cfg.get("secrets_map") or {}
+          package         = cfg.get("package") or {}
 
           jars_cfg        = components.get("jars", {}) 
           airflow_cfg     = components.get("airflow", {})
@@ -202,6 +210,13 @@ jobs:
           out("path_requirements", paths_cfg.get("requirements", ""))
           out("path_tests",        paths_cfg.get("tests", ""))
 
+          include = package.get("include", [])
+          if include is None:
+            include = []
+          if not isinstance(include, list) or not all(isinstance(x, str) for x in include):
+            raise SystemExit("package.include must be a list or path strings")
+          out("package_include", json.dumps(include, separators=(",", ":")))
+
           print("cicd.config.yml parsed ok.")
           print(f"  jars     : enabled={jars_cfg.get('enabled', True)}, version={jars_cfg.get('version', 'unset')}, files={list(jars_cfg.get('files', {}).keys())}")
           print(f"  airflow  : enabled={airflow_cfg.get('enabled', True)}, version={airflow_cfg.get('version', 'unset')}")
@@ -209,6 +224,7 @@ jobs:
           print(f"  method   : enabled={method_cfg.get('enabled', True)}")
           print(f"  template path :{tmpl.get('path', '<none>') if isinstance(tmpl, dict) else '<non>'}")
           print(f"  secrets mapped:{list(secrets_map.keys())}")
+          print(f"  extra package paths: {include}")
           PYEOF
       
       # 4. Preflight - validated structure and template 
@@ -218,13 +234,13 @@ jobs:
           set -euo pipefail
 
           MODULE="${{ steps.resolve.outputs.module }}"
-          mkdir -p -- "$MODULE"
+
           ERRORS=()
           WARNINGS=()
 
           echo "=== Preflight for module: $MODULE ==="
 
-          SRC_PATH="${{ steps.cfg.output.path_src }}"
+          SRC_PATH="${{ steps.cfg.outputs.path_src }}"
           SRC_PATH="${SRC_PATH:-src}"
           echo "  DEBUG SRC_PATH: $SRC_PATH"
 
@@ -260,12 +276,6 @@ jobs:
             echo "  [OK] requirements.txt"
           fi
 
-          if [ -f "pyproject.toml" ]; then
-            cp "pyproject.toml" "$MODULE/pyproject.toml"
-            echo "  [OK] pyproject.toml copied"
-          else
-            echo "  [SKIP] pyproject.toml not found - skipping"
-          fi
 
           # jars 
           if [[ "${{ steps.cfg.outputs.need_jars }}" == "true" ]]; then
@@ -351,6 +361,23 @@ jobs:
           PYEOF
           fi
 
+          python3 - "$PACKAGE_INCLUDE" <<'PYEOF'
+          import json, sys
+          from pathlib import Path
+
+          paths = json.loads(sys.argv[1] or "[]")
+          for item in paths:
+            path = Path(item)
+            if path.is_absolute() or ".." in path.parts or not item.strip():
+              raise SystemExit(f"Invalid package.include path: {item!r}")
+            if not path.exists():
+              raise SystemExit(f"Declared package.include path does not exist: {item}")
+            if path.is_symlink():
+              raise SystemExit(f"Symlinks are not allowed in package.include: {item}")
+            if ".git" in path.parts or path.name in (".env", "id_rsa", "id_ed25519"):
+              raise SystemExit(f"Sensitive or repository metadata path is not allowed: {item}")
+          PYEOF
+
           # Report
           echo ""
           for w in "${WARNINGS[@]+"${WARNINGS[@]}"}"; do echo "::warning::$w"; done
@@ -366,6 +393,7 @@ jobs:
       # 5. Setup ssh 
       - name: Setup ssh
         run: |
+          set -euo pipefail
           mkdir -p ~/.ssh
           install -m 600 /dev/stdin ~/.ssh/id_rsa <<< "${{ secrets.SERVER_SSH_KEY }}"
           ssh-keyscan -H "${{ secrets.SERVER_HOST }}" >> ~/.ssh/known_hosts
@@ -519,6 +547,7 @@ jobs:
 
           MODULE="${{ steps.resolve.outputs.module }}"
           TMPL="${{ steps.cfg.outputs.template_path }}"
+          PACKAGE_INCLUDE: ${{ steps.cfg.outputs.package_include }}
           NEED_JARS="${{ steps.cfg.outputs.need_jars }}"
           SKIP_JARS="${{ steps.server_check.outputs.skip_jars }}"
           NEED_AIRFLOW="${{ steps.cfg.outputs.need_airflow }}"
@@ -545,7 +574,7 @@ jobs:
 
           # src
           SRC_PATH="${{ steps.cfg.outputs.path_src }}"
-          SRC_PATH="${SRC_PATH:-/src}"
+          SRC_PATH="${SRC_PATH:-src}"
 
           find "$SRC_PATH" -type f | while IFS= read -r f; do 
             rel="${f#$SRC_PATH/}"
@@ -631,7 +660,7 @@ jobs:
 
           # requirements.txt - always required, venv_manager installs it 
           REQ_PATH="${{ steps.cfg.outputs.path_requirements }}"
-          REQ_PATH="${REQ_PATH:-$MODULE/requirements.txt}"
+          REQ_PATH="${REQ_PATH:-requirements.txt}"
           
           if [ -f "$REQ_PATH" ]; then
             cp "$REQ_PATH" "$MODULE_DIR/requirements.txt"
@@ -640,6 +669,34 @@ jobs:
             echo "::error::requirements.txt missing at $REQ_PATH"
             exit 1
           fi
+
+          # Optional project metadata and extra files/directories declared by the app
+          python3 <<'PYEOF'
+          import json, os, shutil
+          from pathlib import Path
+
+          module_dir = Path(os.environ["MODULE_DIR"])
+          include = json.loads(os.environ.get("PACKAGE_INCLUDE") or "[]")
+
+          for item in include:
+            source = Path(item)
+            if source.is_absolute() or ".." in source.parts:
+              raise SystemExit(f"Invalid package.include path: {item}")
+            if not source.exists() or source.is_symlink():
+              raise SystemExit(f"Missing or unsupported package.include path: {item}")
+            if ".git" in source.parts or source.name in {".env", "id_rsa", "id_ed25519"}:
+              raise SystemExit(f"Refusing to package sensitive path: {item}")
+            
+            destination = module_dir / source
+            destination.parent.mkdir(parents=True, exists_ok=True)
+
+            if source.id_dir():
+              shutil.copytree(source, destination, dirs_exist_ok=True)
+            else:
+              shutil.copy2(source, destination)
+            
+            print(f"[OK] Additional package content: {item}")
+          PYEOF
 
           # airflow_job.yml - copied if need_airflow_job=true
           if [[ "$NEED_AIRFLOW_JOB" == "true" ]]; then 
