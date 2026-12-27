@@ -361,6 +361,9 @@ jobs:
           PYEOF
           fi
 
+          PACKAGE_INCLUDE="${{ steps.cfg.outputs.package_include }}"
+          PACKAGE_INCLUDE="${PACKAGE_INCLUDE:-[]}"
+
           python3 - "$PACKAGE_INCLUDE" <<'PYEOF'
           import json, sys
           from pathlib import Path
@@ -547,7 +550,7 @@ jobs:
 
           MODULE="${{ steps.resolve.outputs.module }}"
           TMPL="${{ steps.cfg.outputs.template_path }}"
-          PACKAGE_INCLUDE: ${{ steps.cfg.outputs.package_include }}
+          PACKAGE_INCLUDE="${{ steps.cfg.outputs.package_include }}"
           NEED_JARS="${{ steps.cfg.outputs.need_jars }}"
           SKIP_JARS="${{ steps.server_check.outputs.skip_jars }}"
           NEED_AIRFLOW="${{ steps.cfg.outputs.need_airflow }}"
