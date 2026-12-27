@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v1.9.1] - 2026-12-27
+
+## cicd v1.9.1
+
+> **Bump type:** Patch - bug fix
+> **Previous version:** cicd-v1.9.0
+
+### Fixes
+- fix: correct method to include correctly package_include ([`2a36128`](../../commit/2a36128)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v1.9.0] - 2026-12-27
 
 ## cicd v1.9.0
