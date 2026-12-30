@@ -27,7 +27,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-
   security:
     name: Security gate
     if: github.ref == 'refs/heads/release'
