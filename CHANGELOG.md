@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v2.0.0] - 2026-12-30
+
+## cicd v2.0.0
+
+> **Bump type:** Major - Breaking change
+> **Previous version:** cicd-v1.9.3
+
+### Breaking changes
+- breaking: add a complete aws resource management ([`7b14b09`](../../commit/7b14b09)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v1.9.3] - 2026-12-27
 
 ## cicd v1.9.3
