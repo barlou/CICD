@@ -1,0 +1,62 @@
+name: AWS infrastructure
+
+on:
+  push: 
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: AWS operation for manually launched dev/staging runs
+        type: choice
+        options: [check, apply]
+        default: check
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.resolve.outputs.environment }}
+      mode: ${{ steps.resolve.outputs.mode }}
+      role_arn: ${{ steps.resolve.outputs.role_arn }}
+    steps:
+      - id: resolve
+        env:
+          BRANCH: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          ROLE_DEV: ${{ vars.AWS_ROLE_ARN_DEV }}
+          ROLE_STAGING: ${{ vars.AWS_ROLE_ARN_STAGING }}
+          ROLE_PRODUCTION: ${{ vars.AWS_ROLE_ARN_PRODUCTION }}
+        run: |
+          set -euo pipefail
+          case "$BRANCH" in 
+            develop) ENVIRONMENT=dev; ROLE="$ROLE_DEV" ;;
+            staging) ENVIRONMENT=staging; ROLE="$ROLE_STAGING" ;;
+            production) ENVIRONMENT=production; ROLE="$ROLE_PRODUCTION" ;;
+            *) echo "::error::Unsupported branch: $BRANCH"; exit 1 ;;
+          esac
+          if [[ "$EVENT_NAME" == push ]]; then
+            [[ "$ENVIRONMENT" == production ]] || { echo '::error::Only main/master push may auto-apply'; exit 1; }
+            MODE=apply
+          else
+            MODE="${MANUAL_MODE:-check}"
+          fi
+          [[ -n "$ROLE" ]] || { echo '::error::Missing OIDC role variable for $ENVIRONMENT'; exit 1; }
+          echo "environment=$ENVIRONMENT" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "role_arn=$ROLE" >> "$GITHUB_OUTPUT"
+  infrastructure:
+    needs: resolve
+    uses: barlou/CICD/.github/workflows/_aws_infrastructure.yml@main
+    with:
+      project: ${{ vars.CICD_PROJECT }}
+      environment: ${{ needs.resolve.outputs.environment }}
+      config_path: .github/aws-infrastructure/${{ needs.resolve.outputs.environment }}.yml
+      mode: ${{ needs.resolve.outputs.mode }}
+      framework_ref: main
+      aws_role_arn: ${{ needs.resolve.outputs.role_arn }}
+      aws_region: ${{ vars.AWS_REGION }}
