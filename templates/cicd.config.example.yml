@@ -1,0 +1,108 @@
+# Single configuration file for the consumer project.
+# Sections are optional unless the corresponding feature is enabled.
+module: "" # Empty: derive the module name from the repository.
+
+paths:
+  src: "src/my_project"
+  tests: "tests"
+  requirements: "requirements.txt"
+
+components:
+  jars:
+    enabled: false
+    # version: "2.1.0"
+    # files:
+    #   spark-core: "https://example.com/spark-core.jar"
+  airflow:
+    enabled: false
+    # instance_id: "airflow-prod-1"
+    # version: "scheduler-v1.0.0"
+    # repo: "owner/scheduler"
+  airflow_job:
+    enabled: false
+  tools:
+    enabled: true
+    version: "main"
+    repo: "barlou/tools"
+  method:
+    enabled: false
+
+config_template:
+  path: "config/config.template.json"
+
+# Placeholder in config.template.json -> relative AWS SSM parameter path.
+secrets_map:
+  DB_HOST: "db/host"
+  DB_PASSWORD: "db/password"
+
+ssm_prefix: "my-project/"
+
+package:
+  include:
+    - "pyproject.toml"
+    - "README.md"
+    - "config/profile"
+    - "deploy/"
+  exclude: []
+
+deploy:
+  enabled: true
+  systemd:
+    enabled: false
+    services: []
+
+update:
+  force_tools: false
+  force_jars: false
+  force_airflow: false
+
+# Optional. Omit this section or set enabled:false for non-AWS projects.
+infrastructure:
+  enabled: false
+
+# Example AWS-enabled configuration (adapt resource IDs to the target account):
+# infrastructure:
+#   enabled: true
+#   aws:
+#     account_id: "123456789012"
+#     region: "eu-west-3"
+#     expected_role_arn: "arn:aws:iam::123456789012:role/CICD-Project-Role"
+#   tags:
+#     Owner: "platform"
+#     CostCenter: "engineering"
+#   resources:
+#     ec2:
+#       - name: "application"
+#         instance_id: "i-0123456789abcdef0"
+#         expected_state: "running"
+#     ebs:
+#       - name: "application-data"
+#         volume_id: "vol-0123456789abcdef0"
+#         instance_id: "i-0123456789abcdef0"
+#         attach_if_missing: false
+#         device: "/dev/sdf"
+#     networking:
+#       - name: "application-vpc"
+#         vpc_id: "vpc-0123456789abcdef0"
+#         cidr_block: "10.0.0.0/16"
+#         subnet_ids: ["subnet-0123456789abcdef0"]
+#     security_groups:
+#       - name: "application-ingress"
+#         group_id: "sg-0123456789abcdef0"
+#         managed_ingress: []
+#     rds:
+#       - name: "application-db"
+#         identifier: "application-db"
+#         engine: "postgres"
+#         instance_class: "db.t4g.micro"
+#         port: 5432
+#         vpc_id: "vpc-0123456789abcdef0"
+#     s3:
+#       - name: "execution-artifacts"
+#         bucket:
+#           name: "my-project-production-artifacts"
+#           create_if_missing: true
+#           versioning: true
+#           encryption:
+#             enabled: true
+#             type: "AES256"

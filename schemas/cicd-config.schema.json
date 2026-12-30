@@ -1,0 +1,748 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/barlou/CICD/schemas/cicd-config.schema.json",
+  "title": "CICD consumer project configuration",
+  "description": "Single project configuration used by the reusable CICD workflows and optional AWS infrastructure manager.",
+  "type": "object",
+  "properties": {
+    "module": {
+      "type": "string",
+      "default": "",
+      "description": "Optional module name; empty means derive it from the repository name."
+    },
+    "ssm_prefix": {
+      "type": "string",
+      "minLength": 1
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "src": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tests": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirements": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "components": {
+      "type": "object",
+      "properties": {
+        "jars": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "files": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "airflow": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "instance_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "repo": {
+              "type": "string",
+              "pattern": "^[^/\\s]+/[^/\\s]+$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "airflow_job": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "tools": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "repo": {
+              "type": "string",
+              "pattern": "^[^/\\s]+/[^/\\s]+$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "config_template": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "secrets_map": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "deploy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "systemd": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "services": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "source",
+                  "target"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "enable": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "start": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "update": {
+      "type": "object",
+      "properties": {
+        "force_tools": {
+          "type": "boolean",
+          "default": false
+        },
+        "force_jars": {
+          "type": "boolean",
+          "default": false
+        },
+        "force_airflow": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "infrastructure": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "aws": {
+          "type": "object",
+          "properties": {
+            "account_id": {
+              "type": "string",
+              "pattern": "^[0-9]{12}$"
+            },
+            "region": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expected_role_arn": {
+              "type": "string",
+              "pattern": "^arn:aws(-[a-z]+)?:iam::[0-9]{12}:role/.+$"
+            }
+          },
+          "required": [
+            "account_id",
+            "region"
+          ],
+          "additionalProperties": false
+        },
+        "tags": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "networking": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/networking"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/networking"
+                }
+              ]
+            },
+            "security_groups": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/securityGroup"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/securityGroup"
+                }
+              ]
+            },
+            "ec2": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ec2"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/ec2"
+                }
+              ]
+            },
+            "ebs": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ebs"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/ebs"
+                }
+              ]
+            },
+            "rds": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rds"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/rds"
+                }
+              ]
+            },
+            "s3": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/s3"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/s3"
+                }
+              ]
+            },
+            "iam": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/iam"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/iam"
+                }
+              ]
+            },
+            "cloudwatch": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/cloudwatch"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/cloudwatch"
+                }
+              ]
+            },
+            "eventbridge": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/eventbridge"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/eventbridge"
+                }
+              ]
+            },
+            "step_functions": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/stepFunctions"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/stepFunctions"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "required": [
+              "aws",
+              "resources"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "named": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "networking": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "vpc_id": {
+          "type": "string",
+          "pattern": "^vpc-[0-9a-f]+$"
+        },
+        "cidr_block": {
+          "type": "string"
+        },
+        "subnet_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^subnet-[0-9a-f]+$"
+          }
+        }
+      },
+      "required": [
+        "vpc_id"
+      ]
+    },
+    "securityGroup": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "pattern": "^sg-[0-9a-f]+$"
+        },
+        "managed_ingress": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "group_id"
+      ]
+    },
+    "ec2": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "instance_id": {
+          "type": "string",
+          "pattern": "^i-[0-9a-f]+$"
+        },
+        "expected_state": {
+          "enum": [
+            "pending",
+            "running",
+            "shutting-down",
+            "terminated",
+            "stopping",
+            "stopped"
+          ]
+        }
+      },
+      "required": [
+        "instance_id"
+      ]
+    },
+    "ebs": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "volume_id": {
+          "type": "string",
+          "pattern": "^vol-[0-9a-f]+$"
+        },
+        "instance_id": {
+          "type": "string",
+          "pattern": "^i-[0-9a-f]+$"
+        },
+        "attach_if_missing": {
+          "type": "boolean"
+        },
+        "device": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "volume_id",
+        "instance_id"
+      ]
+    },
+    "rds": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "engine": {
+          "type": "string"
+        },
+        "instance_class": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "vpc_id": {
+          "type": "string",
+          "pattern": "^vpc-[0-9a-f]+$"
+        },
+        "expected_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "identifier"
+      ]
+    },
+    "s3": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "bucket": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 63
+            },
+            "create_if_missing": {
+              "type": "boolean"
+            },
+            "versioning": {
+              "type": "boolean"
+            },
+            "encryption": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "enum": [
+                    "AES256",
+                    "aws:kms"
+                  ]
+                },
+                "kms_key_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "bucket"
+      ]
+    },
+    "iam": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "role_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "managed_policy_arns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "role_name"
+      ]
+    },
+    "cloudwatch": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "log_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retention_days": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "eventbridge": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "schedule_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "group_name": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "ENABLED",
+            "DISABLED"
+          ]
+        }
+      },
+      "required": [
+        "schedule_name"
+      ]
+    },
+    "stepFunctions": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/named"
+        }
+      ],
+      "properties": {
+        "state_machine_arn": {
+          "type": "string",
+          "pattern": "^arn:aws(-[a-z]+)?:states:"
+        },
+        "type": {
+          "enum": [
+            "STANDARD",
+            "EXPRESS"
+          ]
+        }
+      },
+      "required": [
+        "state_machine_arn"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

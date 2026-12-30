@@ -401,59 +401,74 @@ with:
 
 ## Project Configuration — `cicd.config.yml`
 
-Each consumer project declares a `cicd.config.yml` file at its root:
+Each consumer project declares one `cicd.config.yml` file at its repository root. This is the single source of configuration for application packaging/deployment and optional AWS infrastructure management. The machine-readable contract is `schemas/cicd-config.schema.json`; a complete starter file is available at `templates/cicd.config.example.yml`.
+
+The main sections are:
+
+- `module`, `paths`: project identity and source/test/dependency paths.
+- `components`: optional JAR, Airflow, Airflow job, tools and method components.
+- `config_template`, `secrets_map`, `ssm_prefix`: configuration rendering and SSM parameter mapping.
+- `package`: additional artifact paths to include or exclude.
+- `deploy`: deployment and systemd service declarations.
+- `update`: force-update switches for managed components.
+- `infrastructure`: optional AWS desired state.
+
+AWS infrastructure is opt-in. The section can be omitted entirely, or declared with `enabled: false`; neither case requires AWS account details or OIDC credentials. When enabled, `aws.account_id` and `aws.region` are mandatory. Resource declarations live under `infrastructure.resources` in this same file.
+
+Example of an AWS-enabled section (resource IDs are illustrative):
 
 ```yaml
-# my-project/cicd.config.yml
-module: ""   # empty = derived from repository name
-
-components:
-  jars:
-    enabled: true
-    version: "2.1.0"
-    files:
-      spark-core: "https://github.com/barlou/jars/releases/download/v2.1.0/spark-core.jar"
-      delta-lib:  "https://github.com/barlou/jars/releases/download/v2.1.0/delta-lib.jar"
-
-  airflow:
-    enabled: true
-    instance_id: "airflow-prod-1"
-    version: "scheduler-v1.0.0"
-    repo: "barlou/scheduler"
-
-  tools:
-    enabled: true
-    version: "v1.2.1"
-    repo: "barlou/tools"
-
-  method:
-    enabled: true
-
-  airflow_job:
-    enabled: true   # airflow/airflow_job.yml present in this project
-
-update:
-  force_jars:    false   # force re-download even if version matches
-  force_tools:   false
-  force_airflow: false
-
-config_template:
-  path: "config/config.template.json"   # this project owns this file
-
-# Mapping placeholder → SSM key
-secrets_map:
-  DB_HOST:          "db/host"
-  DB_PASSWORD:      "db/password"
-  ACCESS_KEY:       "access_key"
-  SECRET_KEY:       "secret_key"
-  BUCKET_NAME:      "storage/bucket"
-  TOOLS_ACCESS_KEY: "storage/access_key"
-  TOOLS_SECRET_KEY: "storage/secret_key"
-
-ssm_prefix: "/production/data_ingestion"
+infrastructure:
+  enabled: true
+  aws:
+    account_id: "123456789012"
+    region: "eu-west-3"
+    expected_role_arn: "arn:aws:iam::123456789012:role/CICD-Project-Role"
+  tags:
+    Owner: platform
+    CostCenter: engineering
+  resources:
+    ec2:
+      - name: application
+        instance_id: i-0123456789abcdef0
+        expected_state: running
+    ebs:
+      - name: application-data
+        volume_id: vol-0123456789abcdef0
+        instance_id: i-0123456789abcdef0
+        attach_if_missing: false
+        device: /dev/sdf
+    networking:
+      - name: application-vpc
+        vpc_id: vpc-0123456789abcdef0
+        cidr_block: 10.0.0.0/16
+        subnet_ids: [subnet-0123456789abcdef0]
+    security_groups:
+      - name: application-ingress
+        group_id: sg-0123456789abcdef0
+        managed_ingress: []
+    rds:
+      - name: application-db
+        identifier: application-db
+        engine: postgres
+        instance_class: db.t4g.micro
+        port: 5432
+        vpc_id: vpc-0123456789abcdef0
+    s3:
+      - name: execution-artifacts
+        bucket:
+          name: my-project-production-artifacts
+          create_if_missing: true
+          versioning: true
+          encryption:
+            enabled: true
+            type: AES256
 ```
 
+The schema validates configuration structure and known resource fields. It does not imply that every AWS adapter currently supports resource creation or mutation; adapter capability and risk controls are documented separately.
+
 ---
+
 
 ## Config Template — Zero credentials in the artifact
 
