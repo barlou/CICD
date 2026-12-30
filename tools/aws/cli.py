@@ -1,29 +1,33 @@
 from __future__ import annotations 
-import argparse, json, sys
+import argparse, json, sys, os
 from pathlib import Path
 
 from .config import ConfigError, load_config
 from .engine import InfrastructureEngine
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generic declarative AWS infrastructure check/apply")
-    parser.add_argument("--config", required=True, help="Consumer project's AWS YAML configuration")
+    parser = argparse.ArgumentParser(description="Generic declarative AWS infrastructure check/apply using the consumer cicd.config.yml")
+    parser.add_argument("--config", required=True, help="Path to consumer cicd.config.yml")
     parser.add_argument("--mode", choice=("check", "apply"), required=True)
-    parser.add_argument("--expected-project")
-    parser.add_argument("--expected-environment")
+    parser.add_argument("--expected-project", required=True)
+    parser.add_argument("--expected-environment", required=True)
     parser.add_argument("--report", default="aws-infrastructure-report.json")
     args = parser.parse_args()
     try:
         config = load_config(args.config)
-        if args.expected_project and config["project"] != args.expected_project:
-            raise RuntimeError(f"Project mismatch: workflow={args.expected_project}, config={config['project']}")
-        if args.expected_environment and config["environment"] != args.expected_environment:
-            raise RuntimeError(f"Environment mismatch: workflow={args.expected_environment}, config={config['environment']}")
-        reporter = InfrastructureEngine(config, args.mode).run()
+        config["project"] = args.expected_project
+        config["environment"] = args.expected_environment 
+        
+        if not config.get("enabled", True):
+            from .reporter import Reporter
+            reporter = Reporter()
+            reporter.add("infrastructure", "skipped", "AWS infrastructure management is disabled or not configured; no AWS calls ware made")
+        else:
+            reporter = InfrastructureEngine(config, args.mode).run()
         reporter.write(args.report, config["project"], config["environment"], args.mode)
         document = reporter.document(config["project"], config["environment"], args.mode)
         print(json.dumps(document, indent=2))
-        import os
+
         github_output = os.get_env("GITHUB_OUTPUT")
         if github_output:
             with open(github_output, "a", encoding="utf-8") as output:

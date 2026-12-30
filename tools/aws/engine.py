@@ -1,6 +1,6 @@
 from __future__ import annotations 
 from typing import Any 
-import boto3
+import boto3, os
 
 from .identity import validate_identity
 from .reporter import Reporter
@@ -28,6 +28,19 @@ ADAPTERS = {
     "cloudwatch": CloudWatchAdapter
 }
 
+RESOURCE_ORDER =(
+    "networking", 
+    "security_groups",
+    "ec2",
+    "ebs",
+    "rds",
+    "s3",
+    "iam",
+    "cloudwatch",
+    "eventbridge",
+    "step_functions",
+)
+
 class InfrastructureEngine:
     def __init__(self, config: dict[str, Any], mode: str, session: boto3.Session | None = None):
         if mode not in {"check", "apply"}:
@@ -45,25 +58,39 @@ class InfrastructureEngine:
         aws_cfg = self.config["aws"]
         expected_account = aws_cfg.get("account_id")
         if not expected_account:
-            raise RuntimeError("aws.account_id is required to protect against wrong-account operations")
+            raise RuntimeError("infrastructure.aws.account_id is required to protect against wrong-account operations")
         identity = validate_identity(str(expected_account), aws_cfg.get("expected_role_arn"), self.session)
         self.reporter.add("identity", "ok", "AWS identity validated", identity)
-        tags = {str(k): str(v) for k, v in self.config["tags"].items()}
-        mandatory = {"Project": self.config["project"], "Environment": self.config["environment"], "ManagedBy": "CICD"}
+        tags = {str(k): str(v) for k, v in self.config.get("tags", {}).items()}
+        mandatory = {"Project": str(self.config["project"]), "Environment": str(self.config["environment"]), "ManagedBy": "CICD"}
         for key, value in mandatory.items():
             if key in tags and tags[key] != value:
                 raise RuntimeError(f"Mandatory tag {key} must be {value}")
             tags[key] = value
-        for resource_type, entries in self.config["resources"].items():
-            if resource_type not in ADAPTERS:
+        
+        resources = self.config.get("resources", {})
+        if not resources:
+            self.reporter.add("infrastructure", "ok", "No AWS resources declared; no changes requested")
+            return self.reporter
+        
+        unknown = sorted(set(resources) - set(ADAPTERS))
+        for resource_type in unknown:
+            self.reporter.add(resource_type, "error", "Resource type is not supported by this framework version; no action was taken")
+        
+        for resource_type in RESOURCE_ORDER:
+            if resource_type not in resources:
                 self.reporter.add(resource_type, "warning", "Resource type is not implemented in this framework version")
                 continue
+            entries = resources[resource_type]
             if isinstance(entries, dict):
                 entries = [entries]
             if not isinstance(entries, list):
                 self.reporter.add(resource_type, "error", "Resource configuration must be a mapping or list")
                 continue 
             for index, item in enumerate(entries):
+                if not isinstance(item, dict):
+                    self.reporter.add(resource_type, "error", f"Resource entry {index} must be a mapping")
+                    continue
                 resource_name = item.get("name") or item.get("id") or f"{resource_type}[{index}]"
                 try:
                     ADAPTERS[resource_type](self.session, self.region, tags, self.mode).run(item, self.reporter)
