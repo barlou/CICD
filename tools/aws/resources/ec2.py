@@ -21,7 +21,7 @@ class EC2Adapter(ResourceAdapter):
             existing_tags = {tag["Key"]: tag["Value"] for tag in instance.get("Tags", [])}
             missing_tags = {key: value for key, value in self.tags.items() if existing_tags.get(key) != value}
             if missing_tags:
-                client.create_tags(Resources=[instance_id], Tags=[{"Key": k, "Value": v} for k, v in self.tags.items()])
+                client.create_tags(Resources=[instance_id], Tags=[{"Key": k, "Value": v} for k, v in missing_tags.items()])
                 reporter.add(self.name, "changed", f"Applied mandatory tags to {instance_id}")
             elif missing_tags:
                 reporter.add(self.name, "drift", f"Mandatory tags missing or incorrect on {instance_id}", {"tags": missing_tags})

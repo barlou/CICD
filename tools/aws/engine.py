@@ -4,6 +4,7 @@ import boto3, os
 
 from .identity import validate_identity
 from .reporter import Reporter
+from .dependencies import DependencyGraph, DependencyError
 from .resources.ec2 import EC2Adapter
 from .resources.ebs import EBSAdapter
 from .resources.rds import RDSAdapter
@@ -28,26 +29,12 @@ ADAPTERS = {
     "cloudwatch": CloudWatchAdapter
 }
 
-RESOURCE_ORDER =(
-    "networking", 
-    "security_groups",
-    "ec2",
-    "ebs",
-    "rds",
-    "s3",
-    "iam",
-    "cloudwatch",
-    "eventbridge",
-    "step_functions",
-)
-
 class InfrastructureEngine:
     def __init__(self, config: dict[str, Any], mode: str, session: boto3.Session | None = None):
         if mode not in {"check", "apply"}:
             raise ValueError("mode must be check or apply")
         self.config, self.mode = config, mode
         self.region = config["aws"]["region"]
-        import os
         runtime_region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
         if runtime_region and runtime_region != self.region:
             raise RuntimeError(f"AWS region mismatch: config={self.region}, runtime={runtime_region}")
@@ -77,23 +64,24 @@ class InfrastructureEngine:
         for resource_type in unknown:
             self.reporter.add(resource_type, "error", "Resource type is not supported by this framework version; no action was taken")
         
-        for resource_type in RESOURCE_ORDER:
-            if resource_type not in resources:
-                self.reporter.add(resource_type, "warning", "Resource type is not implemented in this framework version")
+        try:
+            graph = DependencyGraph(resources)
+            ordered_nodes = graph.ordered()
+            self.reporter.add("dependency_graph", "ok", f"Dependency graph validated: {len(ordered_nodes)} resource(s) in execution order", graph.describe())
+        except DependencyError as e:
+            self.reporter.add("dependency_graph", "error", str(e))
+            return self.reporter
+        
+        for node in ordered_nodes:
+            resource_type = node.resource_type
+            resource_name = node.name
+            adapter = ADAPTERS.get(resource_type)
+            if adapter is None:
+                self.reporter.add(resource_type, "error", "Resource type is not supported by this framework version; no action was taken")
                 continue
-            entries = resources[resource_type]
-            if isinstance(entries, dict):
-                entries = [entries]
-            if not isinstance(entries, list):
-                self.reporter.add(resource_type, "error", "Resource configuration must be a mapping or list")
-                continue 
-            for index, item in enumerate(entries):
-                if not isinstance(item, dict):
-                    self.reporter.add(resource_type, "error", f"Resource entry {index} must be a mapping")
-                    continue
-                resource_name = item.get("name") or item.get("id") or f"{resource_type}[{index}]"
-                try:
-                    ADAPTERS[resource_type](self.session, self.region, tags, self.mode).run(item, self.reporter)
-                except Exception as e:
-                    self.reporter.ad(str(resource_name), "error", str(e))
+            try:
+                adapter(self.session, self.region, tags, self.mode).run(node.config, self.reporter)
+            except Exception as e:
+                self.reporter.add(str(resource_name), "error", str(e))
+                
         return self.reporter

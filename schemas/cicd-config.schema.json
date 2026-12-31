@@ -448,6 +448,23 @@
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "depends_on": {
+          "description": "Explicit dependencies by resource key (type.name) or unique resource name.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          ]
         }
       },
       "additionalProperties": true
