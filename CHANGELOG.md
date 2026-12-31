@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 
 ---
+## [cicd-v2.0.2] - 2026-12-31
+
+## cicd v2.0.2
+
+> **Bump type:** Patch - bug fix
+> **Previous version:** cicd-v2.0.1
+
+### Fixes
+- fix: fix: adapt cicd to take into account resources, role and rules to deploy correctly using EC2 instance on AWS - part2 ([`0bd4e98`](../../commit/0bd4e98)) - Louis Barillon
+
+
+---
+---
 ## [cicd-v2.0.1] - 2026-12-30
 
 ## cicd v2.0.1
